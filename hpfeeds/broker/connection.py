@@ -225,9 +225,11 @@ class Connection(BaseProtocol):
             if hasattr(self.transport, '_sock') and self.transport._sock:
                 self.transport._sock = MeteredSocket(self.transport._sock, self.ak)
             elif hasattr(self.transport, '_ssl_protocol') and self.transport._ssl_protocol:
-                if hasattr(self.transport._ssl_protocol, '_sslpipe') and self.transport._ssl_protocol._sslpipe:
-                    if hasattr(self.transport._ssl_protocol._sslpipe, '_sslobj'):
-                        self.transport._ssl_protocol._sslpipe._sslobj = MeteredSSLObject(self.transport._ssl_protocol._sslpipe._sslobj, self.ak)
+                # asyncio's SSLProtocol writes via its own _sslobj attribute,
+                # so meter that directly.
+                ssl_protocol = self.transport._ssl_protocol
+                if hasattr(ssl_protocol, '_sslobj') and ssl_protocol._sslobj:
+                    ssl_protocol._sslobj = MeteredSSLObject(ssl_protocol._sslobj, self.ak)
 
             high = SIZES[OP_PUBLISH] * 50
             self.transport.set_write_buffer_limits(high=high)
