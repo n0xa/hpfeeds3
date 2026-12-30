@@ -26,8 +26,8 @@ class TestClientIntegrationWithAioBroker(unittest.TestCase):
         self.loop = asyncio.get_event_loop()
 
         assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_client_connections') == 0
-        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_made') == 0
-        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_ready', {'ident': 'test'}) is None
+        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_made_total') == 0
+        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_ready_total', {'ident': 'test'}) is None
 
         self.sock = sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         sock.bind(('127.0.0.1', 0))
@@ -58,7 +58,7 @@ class TestClientIntegrationWithAioBroker(unittest.TestCase):
             await client.whenConnected.asFuture(self.loop)
 
             assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_client_connections') == 1
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_made') == 1
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_made_total') == 1
 
             print('Publishing test message')
             client.publish('test-chan', b'test message')
@@ -71,7 +71,7 @@ class TestClientIntegrationWithAioBroker(unittest.TestCase):
 
             # This will only have incremented when server has processed auth message
             # Test can only reliably assert this is the case after reading a message
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_ready', {'ident': 'test'}) == 1
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_ready_total', {'ident': 'test'}) == 1
 
             print('Stopping client')
             await client.stopService().asFuture(self.loop)
@@ -83,7 +83,7 @@ class TestClientIntegrationWithAioBroker(unittest.TestCase):
         self.loop.run_until_complete(inner())
         assert len(self.server.connections) == 0, 'Connection left dangling'
         assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_client_connections') == 0
-        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_lost', {'ident': 'test'}) == 1
+        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_lost_total', {'ident': 'test'}) == 1
 
         # Closing should auto unsubscribe
         assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_subscriptions', {'ident': 'test', 'chan': 'test-chan'}) == 0
@@ -101,7 +101,7 @@ class TestClientIntegrationWithAioBroker(unittest.TestCase):
             await client.whenConnected.asFuture(self.loop)
 
             assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_client_connections') == 1
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_made') == 1
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_made_total') == 1
 
             # Subscribe to a new thing after connection is up
             client.subscribe('test-chan')
@@ -120,7 +120,7 @@ class TestClientIntegrationWithAioBroker(unittest.TestCase):
 
             # This will only have incremented when server has processed auth message
             # Test can only reliably assert this is the case after reading a message
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_ready', {'ident': 'test'}) == 1
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_ready_total', {'ident': 'test'}) == 1
 
             print('Stopping client')
             await client.stopService().asFuture(self.loop)
@@ -132,7 +132,7 @@ class TestClientIntegrationWithAioBroker(unittest.TestCase):
         self.loop.run_until_complete(inner())
         assert len(self.server.connections) == 0, 'Connection left dangling'
         assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_client_connections') == 0
-        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_lost', {'ident': 'test'}) == 1
+        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_lost_total', {'ident': 'test'}) == 1
 
         # Again, we should test this directly after calling unsubscribe(), but no ability to wait
         assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_subscriptions', {'ident': 'test', 'chan': 'test-chan'}) == 0

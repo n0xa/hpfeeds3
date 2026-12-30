@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 from unittest import mock
 
@@ -31,6 +32,11 @@ class TestBrokerConnection(unittest.TestCase):
     def setUp(self):
         prometheus.reset()
 
+        # Connection handles AUTH via asyncio.create_task, which needs a
+        # running loop even though these tests drive it synchronously.
+        self.loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self.loop)
+
         authenticator = Authenticator({
             'test': {
                 'secret': 'secret',
@@ -45,11 +51,20 @@ class TestBrokerConnection(unittest.TestCase):
     def make_connection(self):
         transport = mock.Mock()
         transport.get_extra_info.side_effect = lambda name: ('127.0.0.1', 80) if name == 'peername' else None
+        transport.is_closing.return_value = False
 
         connection = Connection(self.server)
         connection.connection_made(transport)
 
         return connection
+
+    def feed(self, c, data):
+        """Feed data and let any resulting auth tasks run to completion."""
+        async def go():
+            c.data_received(data)
+            for _ in range(10):
+                await asyncio.sleep(0)
+        self.loop.run_until_complete(go())
 
     def test_sends_challenge(self):
         c = self.make_connection()
@@ -65,21 +80,21 @@ class TestBrokerConnection(unittest.TestCase):
     def test_auth_failure_wrong_secret(self):
         c = self.make_connection()
         name, rand = readinfo(parse(c.transport.write)[0][1])
-        c.data_received(msgauth(rand, 'test', 'secret2'))
+        self.feed(c, msgauth(rand, 'test', 'secret2'))
 
         assert parse(c.transport.write)[1][1] == b'Authentication failed for test'
 
     def test_auth_failure_no_such_ident(self):
         c = self.make_connection()
         name, rand = readinfo(parse(c.transport.write)[0][1])
-        c.data_received(msgauth(rand, 'test2', 'secret'))
+        self.feed(c, msgauth(rand, 'test2', 'secret'))
 
         assert parse(c.transport.write)[1][1] == b'Authentication failed for test2'
 
     def test_permission_to_sub(self):
         c = self.make_connection()
         name, rand = readinfo(parse(c.transport.write)[0][1])
-        c.data_received(msgauth(rand, 'test', 'secret'))
+        self.feed(c, msgauth(rand, 'test', 'secret'))
         c.data_received(msgsubscribe('test', 'test-chan2'))
 
         assert parse(c.transport.write)[1][1] == b'Authkey not allowed to sub here. ident=test, chan=test-chan2'
@@ -87,7 +102,7 @@ class TestBrokerConnection(unittest.TestCase):
     def test_permission_to_pub(self):
         c = self.make_connection()
         name, rand = readinfo(parse(c.transport.write)[0][1])
-        c.data_received(msgauth(rand, 'test', 'secret'))
+        self.feed(c, msgauth(rand, 'test', 'secret'))
         c.data_received(msgpublish('test', 'test-chan2', b'c'))
 
         assert parse(c.transport.write)[1][1] == b'Authkey not allowed to pub here. ident=test, chan=test-chan2'
@@ -95,7 +110,7 @@ class TestBrokerConnection(unittest.TestCase):
     def test_pub_ident_checked(self):
         c = self.make_connection()
         name, rand = readinfo(parse(c.transport.write)[0][1])
-        c.data_received(msgauth(rand, 'test', 'secret'))
+        self.feed(c, msgauth(rand, 'test', 'secret'))
         c.data_received(msgpublish('wrong-ident', 'test-chan2', b'c'))
 
         assert parse(c.transport.write)[1][1] == b'Invalid authkey in message, ident=wrong-ident'
@@ -103,7 +118,7 @@ class TestBrokerConnection(unittest.TestCase):
     def test_auth_success(self):
         c = self.make_connection()
         name, rand = readinfo(parse(c.transport.write)[0][1])
-        c.data_received(msgauth(rand, 'test', 'secret'))
+        self.feed(c, msgauth(rand, 'test', 'secret'))
         c.data_received(msgsubscribe('test', 'test-chan'))
         c.data_received(msgpublish('test', 'test-chan', b'c'))
 
@@ -118,13 +133,13 @@ class TestBrokerConnection(unittest.TestCase):
         for i in range(5):
             c = self.make_connection()
             name, rand = readinfo(parse(c.transport.write)[0][1])
-            c.data_received(msgauth(rand, 'test', 'secret'))
+            self.feed(c, msgauth(rand, 'test', 'secret'))
             c.data_received(msgsubscribe('test', 'test-chan'))
             subscribers.append(c)
 
         c = self.make_connection()
         name, rand = readinfo(parse(c.transport.write)[0][1])
-        c.data_received(msgauth(rand, 'test', 'secret'))
+        self.feed(c, msgauth(rand, 'test', 'secret'))
         c.data_received(msgpublish('test', 'test-chan', b'c'))
 
         for c in subscribers:
@@ -138,7 +153,7 @@ class TestBrokerConnection(unittest.TestCase):
     def test_auth_unsubscribe(self):
         c = self.make_connection()
         name, rand = readinfo(parse(c.transport.write)[0][1])
-        c.data_received(msgauth(rand, 'test', 'secret'))
+        self.feed(c, msgauth(rand, 'test', 'secret'))
 
         c.data_received(msgsubscribe('test', 'test-chan'))
         c.data_received(msgpublish('test', 'test-chan', b'c'))
@@ -157,3 +172,9 @@ class TestBrokerConnection(unittest.TestCase):
 
         # 1 auth and 2 publish
         assert len(messages) == 3
+
+    def tearDown(self):
+        self.loop.close()
+        # Leave a fresh current loop behind; other tests rely on
+        # asyncio.get_event_loop() finding one.
+        asyncio.set_event_loop(asyncio.new_event_loop())
