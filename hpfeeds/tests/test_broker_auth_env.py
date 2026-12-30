@@ -6,9 +6,9 @@ from hpfeeds.broker.auth.env import Authenticator
 from .utils import mock
 
 
-class TestAuthenticator(unittest.TestCase):
+class TestAuthenticator(unittest.IsolatedAsyncioTestCase):
 
-    def test_1(self):
+    async def test_1(self):
         environ = {
             'HPFEEDS_AAA_SECRET': 'bbb',
             'HPFEEDS_AAA_OWNER': 'ccc',
@@ -17,14 +17,14 @@ class TestAuthenticator(unittest.TestCase):
         }
 
         with mock.patch.dict(os.environ, environ):
-            key = Authenticator().get_authkey('aaa')
+            key = await Authenticator().get_authkey('aaa')
 
         assert key['owner'] == 'ccc'
         assert key['secret'] == 'bbb'
         assert key['pubchans'] == ['a', 'b', 'c']
         assert key['subchans'] == ['d', 'e', 'f']
 
-    def test_2(self):
+    async def test_2(self):
         environ = {
             'HPFEEDS_AAA_SECRET': 'bbb',
             'HPFEEDS_AAA_PUBCHANS': 'a,b,c',
@@ -32,7 +32,7 @@ class TestAuthenticator(unittest.TestCase):
         }
 
         with mock.patch.dict(os.environ, environ):
-            key = Authenticator().get_authkey('aaa')
+            key = await Authenticator().get_authkey('aaa')
 
         assert key['owner'] == 'aaa'
         assert key['secret'] == 'bbb'

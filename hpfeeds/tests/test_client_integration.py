@@ -18,6 +18,7 @@ class TestClientIntegration(unittest.TestCase):
     def _server_thread(self):
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
+        self.loop = loop
         self.server_future = loop.create_future()
 
         async def inner():
@@ -76,7 +77,7 @@ class TestClientIntegration(unittest.TestCase):
 
         # We managed to publish a message - check this is reflected in stats
         assert 1 == prometheus.REGISTRY.get_sample_value(
-            'hpfeeds_broker_receive_publish_count',
+            'hpfeeds_broker_receive_publish_count_total',
             {'ident': 'test', 'chan': 'test-chan'}
         )
 
@@ -95,7 +96,9 @@ class TestClientIntegration(unittest.TestCase):
 
     def tearDown(self):
         self.log.debug('Cancelling future')
-        self.server_future.set_result(None)
+        # The future belongs to the server thread's event loop; resolve it
+        # from that loop so the blocked await wakes up.
+        self.loop.call_soon_threadsafe(self.server_future.set_result, None)
         self.log.debug('Waiting')
         self.server_thread.join()
 

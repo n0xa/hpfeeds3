@@ -46,7 +46,7 @@ class TestAsyncioClientIntegration(unittest.TestCase):
             await client.when_connected
 
             assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_client_connections') == 1
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_made') == 1
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_made_total') == 1
 
             self.log.debug('Publishing test message')
             client.publish('test-chan', b'test message')
@@ -59,13 +59,13 @@ class TestAsyncioClientIntegration(unittest.TestCase):
 
             # This will only have incremented when server has processed auth message
             # Test can only reliably assert this is the case after reading a message
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_ready', {'ident': 'test'}) == 1
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_ready_total', {'ident': 'test'}) == 1
 
             self.log.debug('Stopping client')
             await client.close()
 
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_send_buffer_fill', {'ident': 'test'}) == 12
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_send_buffer_drain', {'ident': 'test'}) == 32
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_send_buffer_fill_total', {'ident': 'test'}) == 12
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_send_buffer_drain_total', {'ident': 'test'}) == 32
 
             self.log.debug('Stopping server')
             server_future.cancel()
@@ -74,7 +74,7 @@ class TestAsyncioClientIntegration(unittest.TestCase):
         asyncio.get_event_loop().run_until_complete(inner())
         assert len(self.server.connections) == 0, 'Connection left dangling'
         assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_client_connections') == 0
-        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_lost', {'ident': 'test'}) == 1
+        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_lost_total', {'ident': 'test'}) == 1
 
         # Closing should auto unsubscribe
         assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_subscriptions', {'ident': 'test', 'chan': 'test-chan'}) == 0
@@ -91,7 +91,7 @@ class TestAsyncioClientIntegration(unittest.TestCase):
             await client.when_connected
 
             assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_client_connections') == 1
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_made') == 1
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_made_total') == 1
 
             # Subscribe to a new thing after connection is up
             client.subscribe('test-chan')
@@ -112,7 +112,7 @@ class TestAsyncioClientIntegration(unittest.TestCase):
 
             # This will only have incremented when server has processed auth message
             # Test can only reliably assert this is the case after reading a message
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_ready', {'ident': 'test'}) == 1
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_ready_total', {'ident': 'test'}) == 1
 
             self.log.debug('Stopping client')
             await client.close()
@@ -124,7 +124,7 @@ class TestAsyncioClientIntegration(unittest.TestCase):
         asyncio.get_event_loop().run_until_complete(inner())
         assert len(self.server.connections) == 0, 'Connection left dangling'
         assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_client_connections') == 0
-        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_lost', {'ident': 'test'}) == 1
+        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_lost_total', {'ident': 'test'}) == 1
 
         # Again, we should test this directly after calling unsubscribe(), but no ability to wait
         assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_subscriptions', {'ident': 'test', 'chan': 'test-chan'}) == 0
@@ -137,7 +137,7 @@ class TestAsyncioClientIntegration(unittest.TestCase):
             self.log.debug('Creating client service')
             async with ClientSession('127.0.0.1', self.port, 'test', 'secret') as client:
                 assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_client_connections') == 1
-                assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_made') == 1
+                assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_made_total') == 1
 
                 # Subscribe to a new thing after connection is up
                 client.subscribe('test-chan')
@@ -158,7 +158,7 @@ class TestAsyncioClientIntegration(unittest.TestCase):
 
                 # This will only have incremented when server has processed auth message
                 # Test can only reliably assert this is the case after reading a message
-                assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_ready', {'ident': 'test'}) == 1
+                assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_ready_total', {'ident': 'test'}) == 1
 
             self.log.debug('Stopping server')
             server_future.cancel()
@@ -167,7 +167,7 @@ class TestAsyncioClientIntegration(unittest.TestCase):
         asyncio.get_event_loop().run_until_complete(inner())
         assert len(self.server.connections) == 0, 'Connection left dangling'
         assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_client_connections') == 0
-        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_lost', {'ident': 'test'}) == 1
+        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_lost_total', {'ident': 'test'}) == 1
 
         # Again, we should test this directly after calling unsubscribe(), but no ability to wait
         assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_subscriptions', {'ident': 'test', 'chan': 'test-chan'}) == 0
@@ -247,8 +247,8 @@ class TestAsyncioClientIntegrationSSL(unittest.TestCase):
             self.log.debug('Starting server')
             server_future = asyncio.ensure_future(self.server.serve_forever())
 
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_send_buffer_fill', {'ident': 'test'}) is None
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_send_buffer_drain', {'ident': 'test'}) is None
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_send_buffer_fill_total', {'ident': 'test'}) is None
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_send_buffer_drain_total', {'ident': 'test'}) is None
 
             import ssl
             ssl_context = ssl.create_default_context(ssl.Purpose.SERVER_AUTH, cafile='hpfeeds/tests/testcert.crt')
@@ -262,7 +262,7 @@ class TestAsyncioClientIntegrationSSL(unittest.TestCase):
             await client.when_connected
 
             assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_client_connections') == 1
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_made') == 1
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_made_total') == 1
 
             self.log.debug('Publishing test message')
             client.publish('test-chan', b'test message')
@@ -275,13 +275,13 @@ class TestAsyncioClientIntegrationSSL(unittest.TestCase):
 
             # This will only have incremented when server has processed auth message
             # Test can only reliably assert this is the case after reading a message
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_ready', {'ident': 'test'}) == 1
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_ready_total', {'ident': 'test'}) == 1
 
             self.log.debug('Stopping client')
             await client.close()
 
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_send_buffer_fill', {'ident': 'test'}) == 12
-            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_send_buffer_drain', {'ident': 'test'}) == 32
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_send_buffer_fill_total', {'ident': 'test'}) == 12
+            assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_send_buffer_drain_total', {'ident': 'test'}) == 32
 
             self.log.debug('Stopping server')
             server_future.cancel()
@@ -290,7 +290,7 @@ class TestAsyncioClientIntegrationSSL(unittest.TestCase):
         asyncio.get_event_loop().run_until_complete(inner())
         assert len(self.server.connections) == 0, 'Connection left dangling'
         assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_client_connections') == 0
-        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_lost', {'ident': 'test'}) == 1
+        assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_connection_lost_total', {'ident': 'test'}) == 1
 
         # Closing should auto unsubscribe
         assert prometheus.REGISTRY.get_sample_value('hpfeeds_broker_subscriptions', {'ident': 'test', 'chan': 'test-chan'}) == 0
